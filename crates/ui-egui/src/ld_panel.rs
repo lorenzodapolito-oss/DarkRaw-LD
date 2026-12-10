@@ -162,59 +162,55 @@ pub fn show(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let mut acts: Vec<Act> = Vec::new();
     let mut close = false;
     let has_doc = app.session.active().is_some();
-    crate::direction::end_panel("ld-panel")
-        .resizable(false)
-        .exact_size(WIDTH)
-        .frame(egui::Frame::NONE.fill(t.card).inner_margin(8.0))
-        .show(ui, |ui| {
-            // smaller buttons and tighter spacing: the panel keeps its size, the content fits it
-            {
-                let sp = ui.spacing_mut();
-                sp.button_padding = egui::vec2(4.0, 1.0);
-                sp.item_spacing = egui::vec2(4.0, 3.0);
-                sp.interact_size.y = 20.0;
-                sp.slider_width = 70.0;
-                ui.style_mut().override_font_id = Some(egui::FontId::proportional(11.0));
-            }
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("LD Panel").strong().size(14.0).color(t.text));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if crate::icons::button(ui, "x", 20.0, false, crate::i18n::t("Close")).clicked() {
-                        close = true;
-                    }
-                });
-            });
-            ui.add_space(4.0);
-            egui::Grid::new("ld-sections").num_columns(3).spacing([4.0, 4.0]).show(ui, |ui| {
-                for (i, name) in SECTIONS.iter().enumerate() {
-                    let on = state.section == *name;
-                    let r = ui.add_sized([(WIDTH - 16.0 - 8.0) / 3.0, 20.0], egui::Button::new(RichText::new(section_label(name)).size(10.0)).selected(on));
-                    if r.clicked() {
-                        state.section = (*name).to_string();
-                    }
-                    if i % 3 == 2 {
-                        ui.end_row();
-                    }
+    crate::direction::end_panel("ld-panel").resizable(false).exact_size(WIDTH).frame(egui::Frame::NONE.fill(t.card).inner_margin(8.0)).show(ui, |ui| {
+        // smaller buttons and tighter spacing: the panel keeps its size, the content fits it
+        {
+            let sp = ui.spacing_mut();
+            sp.button_padding = egui::vec2(4.0, 1.0);
+            sp.item_spacing = egui::vec2(4.0, 3.0);
+            sp.interact_size.y = 20.0;
+            sp.slider_width = 70.0;
+            ui.style_mut().override_font_id = Some(egui::FontId::proportional(11.0));
+        }
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("LD Panel").strong().size(14.0).color(t.text));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if crate::icons::button(ui, "x", 20.0, false, crate::i18n::t("Close")).clicked() {
+                    close = true;
                 }
             });
-            ui.add_space(6.0);
-            if !has_doc {
-                ui.weak(crate::i18n::t("Open a document to use the panel."));
-                return;
+        });
+        ui.add_space(4.0);
+        egui::Grid::new("ld-sections").num_columns(3).spacing([4.0, 4.0]).show(ui, |ui| {
+            for (i, name) in SECTIONS.iter().enumerate() {
+                let on = state.section == *name;
+                let r = ui.add_sized([(WIDTH - 16.0 - 8.0) / 3.0, 20.0], egui::Button::new(RichText::new(section_label(name)).size(10.0)).selected(on));
+                if r.clicked() {
+                    state.section = (*name).to_string();
+                }
+                if i % 3 == 2 {
+                    ui.end_row();
+                }
             }
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                // leave room for the scroll bar so nothing runs under the photo
-                ui.set_max_width(ui.available_width() - 12.0);
-                match state.section.as_str() {
+        });
+        ui.add_space(6.0);
+        if !has_doc {
+            ui.weak(crate::i18n::t("Open a document to use the panel."));
+            return;
+        }
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            // leave room for the scroll bar so nothing runs under the photo
+            ui.set_max_width(ui.available_width() - 12.0);
+            match state.section.as_str() {
                 "color" => color_section(ui, &mut state, &mut steps),
                 "night" => night_section(ui, &mut steps),
                 "editing" => editing_section(ui, &mut steps),
                 "final" => final_section(ui, &mut steps),
                 "export" => export_section(ui, &mut steps),
                 _ => main_section_ui(ui, &mut state, &mut steps, &mut acts),
-                }
-            });
+            }
         });
+    });
     app.ui.ldpanel = state;
     if close {
         app.ui.ldpanel.open = false;
@@ -279,7 +275,9 @@ fn main_section_ui(ui: &mut egui::Ui, state: &mut LdPanel, steps: &mut Vec<(&'st
             ui.vertical(|ui| {
                 ui.set_width(col);
                 ui.label(RichText::new(crate::i18n::t("Dodge")).strong());
-                for (range, label) in [("highlights", crate::i18n::t("Lights")), ("midtones", crate::i18n::t("Midtones")), ("shadows", crate::i18n::t("Shadows"))] {
+                for (range, label) in
+                    [("highlights", crate::i18n::t("Lights")), ("midtones", crate::i18n::t("Midtones")), ("shadows", crate::i18n::t("Shadows"))]
+                {
                     if small(ui, label, col) {
                         acts.push(Act::Tone { burn: false, range });
                     }
@@ -289,7 +287,9 @@ fn main_section_ui(ui: &mut egui::Ui, state: &mut LdPanel, steps: &mut Vec<(&'st
                 ui.set_width(col);
                 ui.label(RichText::new(crate::i18n::t("Brush")).strong());
                 ui.spacing_mut().slider_width = (col - 44.0).max(24.0);
-                for (i, (label, max)) in [(crate::i18n::t("Size"), 2000.0f32), (crate::i18n::t("Opacity"), 100.0), (crate::i18n::t("Hardness"), 100.0)].into_iter().enumerate() {
+                for (i, (label, max)) in
+                    [(crate::i18n::t("Size"), 2000.0f32), (crate::i18n::t("Opacity"), 100.0), (crate::i18n::t("Hardness"), 100.0)].into_iter().enumerate()
+                {
                     ui.label(label);
                     if ui.add(egui::Slider::new(&mut state.brush[i], 0.0..=max).show_value(true).trailing_fill(false)).changed() {
                         acts.push(Act::Brush);
@@ -299,7 +299,9 @@ fn main_section_ui(ui: &mut egui::Ui, state: &mut LdPanel, steps: &mut Vec<(&'st
             ui.vertical(|ui| {
                 ui.set_width(col);
                 ui.label(RichText::new(crate::i18n::t("Burn")).strong());
-                for (range, label) in [("highlights", crate::i18n::t("Lights")), ("midtones", crate::i18n::t("Midtones")), ("shadows", crate::i18n::t("Shadows"))] {
+                for (range, label) in
+                    [("highlights", crate::i18n::t("Lights")), ("midtones", crate::i18n::t("Midtones")), ("shadows", crate::i18n::t("Shadows"))]
+                {
                     if small(ui, label, col) {
                         acts.push(Act::Tone { burn: true, range });
                     }
@@ -353,7 +355,17 @@ fn color_section(ui: &mut egui::Ui, state: &mut LdPanel, steps: &mut Vec<(&'stat
             }
         });
         let mode = usize::from(state.hsl_mode.min(2));
-        for (i, name) in [crate::i18n::t("Red"), crate::i18n::t("Yellow"), crate::i18n::t("Green"), crate::i18n::t("Cyan"), crate::i18n::t("Blue"), crate::i18n::t("Magenta")].into_iter().enumerate() {
+        for (i, name) in [
+            crate::i18n::t("Red"),
+            crate::i18n::t("Yellow"),
+            crate::i18n::t("Green"),
+            crate::i18n::t("Cyan"),
+            crate::i18n::t("Blue"),
+            crate::i18n::t("Magenta"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             if let Some(v) = state.hsl.get_mut(mode * 6 + i) {
                 ui.horizontal(|ui| {
                     ui.add_sized([56.0, 18.0], egui::Label::new(name));
@@ -419,7 +431,10 @@ fn night_section(ui: &mut egui::Ui, steps: &mut Vec<(&'static str, Value)>) {
 fn editing_section(ui: &mut egui::Ui, steps: &mut Vec<(&'static str, Value)>) {
     group(ui, crate::i18n::t("Tone Filters"), |ui| {
         if button(ui, crate::i18n::t("Polarizer effect")) {
-            steps.push(("layer.newAdjustmentLayer.hueSaturation", json!({"blues": {"saturation": 25, "lightness": -15}, "cyans": {"saturation": 15, "lightness": -15}})));
+            steps.push((
+                "layer.newAdjustmentLayer.hueSaturation",
+                json!({"blues": {"saturation": 25, "lightness": -15}, "cyans": {"saturation": 15, "lightness": -15}}),
+            ));
         }
         if button(ui, crate::i18n::t("Warm tonality filter")) {
             steps.push(("layer.newAdjustmentLayer.photoFilter", json!({"filter": "warming81", "density": 20})));

@@ -77,7 +77,15 @@ pub struct CropFrame {
 
 impl Default for CropFrame {
     fn default() -> Self {
-        Self { ratio: String::new(), flipped: false, rect: [0.0, 0.0, 1.0, 1.0], offset: [0.0, 0.0], overlay: CropOverlay::Thirds, grid_always: false, grab: None }
+        Self {
+            ratio: String::new(),
+            flipped: false,
+            rect: [0.0, 0.0, 1.0, 1.0],
+            offset: [0.0, 0.0],
+            overlay: CropOverlay::Thirds,
+            grid_always: false,
+            grab: None,
+        }
     }
 }
 
@@ -175,7 +183,10 @@ impl CropFrame {
     /// The frame on screen, over the picture drawn in `img`.
     fn screen(&self, img: Rect) -> Rect {
         let [x0, y0, x1, y1] = self.rect;
-        Rect::from_min_max(pos2(img.left() + x0 * img.width(), img.top() + y0 * img.height()), pos2(img.left() + x1 * img.width(), img.top() + y1 * img.height()))
+        Rect::from_min_max(
+            pos2(img.left() + x0 * img.width(), img.top() + y0 * img.height()),
+            pos2(img.left() + x1 * img.width(), img.top() + y1 * img.height()),
+        )
     }
 
     /// Apply a drag: `p` is the pointer and `delta` its movement, in the picture's unit square.
@@ -209,7 +220,12 @@ impl CropFrame {
                     fw = fw.min(max_w);
                     fh = fh.min(max_h);
                 }
-                [if sx < 0.0 { ax - fw } else { ax }, if sy < 0.0 { ay - fh } else { ay }, if sx < 0.0 { ax } else { ax + fw }, if sy < 0.0 { ay } else { ay + fh }]
+                [
+                    if sx < 0.0 { ax - fw } else { ax },
+                    if sy < 0.0 { ay - fh } else { ay },
+                    if sx < 0.0 { ax } else { ax + fw },
+                    if sy < 0.0 { ay } else { ay + fh },
+                ]
             }
             Grab::Edge(Axis::X, side) => {
                 let anchor = if side < 0.0 { x1 } else { x0 };
@@ -306,10 +322,25 @@ pub fn interact(ui: &mut Ui, frame: &mut CropFrame, img: Rect, size: (f32, f32))
         zones.push((0, inner, Grab::Image, CursorIcon::Grab));
     }
     let (hmid, vmid) = (f.shrink2(vec2(0.0, e)), f.shrink2(vec2(e, 0.0)));
-    zones.push((1, Rect::from_min_max(pos2(f.left() - e, hmid.top()), pos2(f.left() + e, hmid.bottom())), Grab::Edge(Axis::X, -1.0), CursorIcon::ResizeHorizontal));
-    zones.push((2, Rect::from_min_max(pos2(f.right() - e, hmid.top()), pos2(f.right() + e, hmid.bottom())), Grab::Edge(Axis::X, 1.0), CursorIcon::ResizeHorizontal));
+    zones.push((
+        1,
+        Rect::from_min_max(pos2(f.left() - e, hmid.top()), pos2(f.left() + e, hmid.bottom())),
+        Grab::Edge(Axis::X, -1.0),
+        CursorIcon::ResizeHorizontal,
+    ));
+    zones.push((
+        2,
+        Rect::from_min_max(pos2(f.right() - e, hmid.top()), pos2(f.right() + e, hmid.bottom())),
+        Grab::Edge(Axis::X, 1.0),
+        CursorIcon::ResizeHorizontal,
+    ));
     zones.push((3, Rect::from_min_max(pos2(vmid.left(), f.top() - e), pos2(vmid.right(), f.top() + e)), Grab::Edge(Axis::Y, -1.0), CursorIcon::ResizeVertical));
-    zones.push((4, Rect::from_min_max(pos2(vmid.left(), f.bottom() - e), pos2(vmid.right(), f.bottom() + e)), Grab::Edge(Axis::Y, 1.0), CursorIcon::ResizeVertical));
+    zones.push((
+        4,
+        Rect::from_min_max(pos2(vmid.left(), f.bottom() - e), pos2(vmid.right(), f.bottom() + e)),
+        Grab::Edge(Axis::Y, 1.0),
+        CursorIcon::ResizeVertical,
+    ));
     for (slot, (sx, sy)) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)].into_iter().enumerate() {
         let at = pos2(if sx < 0.0 { f.left() } else { f.right() }, if sy < 0.0 { f.top() } else { f.bottom() });
         let cursor = if sx * sy > 0.0 { CursorIcon::ResizeNwSe } else { CursorIcon::ResizeNeSw };
@@ -539,7 +570,8 @@ mod tests {
             .clear();
         };
         let corner = pos2(100.0 + 0.8 * 600.0, 100.0 + 0.8 * 400.0);
-        let button = |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let button =
+            |pos: Pos2, pressed: bool| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         run(vec![egui::Event::PointerMoved(corner)], &mut frame);
         run(vec![button(corner, true)], &mut frame);
         let to = pos2(100.0 + 0.9 * 600.0, 100.0 + 0.9 * 400.0);

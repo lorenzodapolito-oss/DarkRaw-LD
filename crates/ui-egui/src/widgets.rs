@@ -1135,7 +1135,14 @@ pub fn slider_row_prec(
 /// A one-line [`slider_row`]: `Label  ----o----  [value]`, 18 pt tall, so a panel with many
 /// sliders (Camera Raw's) shows more of them at once. [`slider_row`] stacks the label and the
 /// field over a full-width slider instead.
-pub fn slider_row_compact(ui: &mut Ui, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, suffix: &str, gradient: Option<&[Color32]>) -> Response {
+pub fn slider_row_compact(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut f32,
+    range: std::ops::RangeInclusive<f32>,
+    suffix: &str,
+    gradient: Option<&[Color32]>,
+) -> Response {
     const LABEL_W: f32 = 84.0;
     const FIELD_W: f32 = 48.0;
     const ROW_H: f32 = 18.0;
