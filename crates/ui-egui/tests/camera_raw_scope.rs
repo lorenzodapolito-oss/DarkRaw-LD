@@ -723,9 +723,9 @@ fn sampler_list_replacement_and_operations_cannot_silently_cancel_each_other() {
 
 /// Alt-drags the slider under the only visible `label` and returns the inspected dialog.
 fn alt_drag_slider(h: &mut Harness<'_, PhotocraftApp>, label: &str) -> Value {
-    // The label sits above its 18 pt slider track.
     let text = h.get_by_label(label).rect();
-    let at = pos2(text.left() + 80.0, text.bottom() + 12.0);
+    // Rows are compact: the label sits left of its own 18 pt slider on the same line.
+    let at = pos2(text.right() + 20.0, text.center().y);
     let alt = Modifiers { alt: true, ..Modifiers::NONE };
     press(h, at, true, alt);
     for n in 1..=3 {
