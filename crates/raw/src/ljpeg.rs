@@ -481,7 +481,8 @@ pub(crate) fn decode(data: &[u8], max_samples: usize) -> Result<(Frame, Vec<u16>
                         }
                     }
                 };
-                let d = bits.diff(&p.tables[c])?;
+                let table = p.tables.get(c).ok_or_else(|| RawError::malformed("lossless JPEG table missing"))?;
+                let d = bits.diff(table)?;
                 cur[i] = (px + d) as u16;
             }
         }
