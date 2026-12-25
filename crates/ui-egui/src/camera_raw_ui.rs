@@ -276,12 +276,25 @@ pub struct RawOpen {
     /// The crop frame chosen in the dialog, as `[x, y, width, height]` in pixels: the document is
     /// cropped to it once the raw is developed.
     pub crop: Option<[i32; 4]>,
+    /// Opened from the camera's embedded preview: nothing to re-develop, settings stay RGB adjustments.
+    pub preview: bool,
 }
 
 /// Should an interactive open of `name` show the open-time Camera Raw dialog? `warnings` are
-/// the import's: only a raw developed from its sensor data qualifies (not a preview fallback).
+/// the import's: a raw developed from its sensor data, or opened from its preview.
 pub fn wants_open_dialog(app: &PhotocraftApp, warnings: &[String]) -> bool {
-    app.session.prefs().raw_defaults.open_in_camera_raw && warnings.iter().any(|w| w.contains(photocraft_io::raw::DEVELOPED_NOTE))
+    app.session.prefs().raw_defaults.open_in_camera_raw && (is_developed(warnings) || is_preview(warnings))
+}
+
+/// Was the raw developed from its sensor data?
+fn is_developed(warnings: &[String]) -> bool {
+    warnings.iter().any(|w| w.contains(photocraft_io::raw::DEVELOPED_NOTE))
+}
+
+/// Was the raw opened from its embedded JPEG preview (format not decodable)? The Camera Raw
+/// dialog still opens, its settings apply as RGB adjustments (there is no sensor data to re-develop).
+pub fn is_preview(warnings: &[String]) -> bool {
+    warnings.iter().any(|w| w.contains(photocraft_io::raw::PREVIEW_NOTE))
 }
 
 /// `warnings` without the "developed with default settings" note: the open-time dialog shows
@@ -291,7 +304,7 @@ pub fn without_develop_note(warnings: &[String]) -> Vec<String> {
 }
 
 /// Queues the open-time dialog for the active document (shown on the next frame).
-pub fn queue_open_dialog(app: &mut PhotocraftApp, name: &str, path: Option<&str>, bytes: Option<&[u8]>) {
+pub fn queue_open_dialog(app: &mut PhotocraftApp, name: &str, path: Option<&str>, bytes: Option<&[u8]>, preview: bool) {
     if let Some(st) = app.session.active() {
         app.pending_raw_open = Some(RawOpen {
             document: st.doc.id,
@@ -299,6 +312,7 @@ pub fn queue_open_dialog(app: &mut PhotocraftApp, name: &str, path: Option<&str>
             path: path.map(str::to_string),
             bytes: bytes.map(|b| std::sync::Arc::new(b.to_vec())),
             crop: None,
+            preview,
         });
     }
 }
@@ -386,7 +400,7 @@ fn commit_open_raw(app: &mut PhotocraftApp, params: &CameraRaw, raw: &RawOpen) -
         (None, Some(p)) => Some(photocraft_engine::jobs::OpenSource::Path(p.clone())),
         _ => None,
     };
-    let Some(source) = source.filter(|_| tuning != photocraft_io::raw::RawTuning::default()) else {
+    let Some(source) = source.filter(|_| !raw.preview && tuning != photocraft_io::raw::RawTuning::default()) else {
         return finish_open_raw(app, index, params.clone(), None, Some(raw));
     };
     app.session.set_active(index);
@@ -1701,6 +1715,33 @@ mod tests {
         (0..8).map(|i| s.rgba(4 + i * 4, 16)[0]).sum::<f32>() / 8.0
     }
 
+    /// A raw whose sensor data can't be decoded (here a CR3) opens from its embedded preview and
+    /// still gets the Camera Raw dialog; committing keeps the document (no re-develop is possible).
+    #[test]
+    fn a_preview_only_raw_still_opens_in_camera_raw() {
+        use photocraft_codecs::{ChannelLayout, EncodeOptions, Format, Image};
+        let (mut app, _) = raw_app();
+        let ctx = egui::Context::default();
+        let img = Image::from_u8(32, 20, ChannelLayout::Rgb, vec![120; 32 * 20 * 3]).unwrap();
+        let jpeg = photocraft_codecs::encode(&img, Format::Jpeg, &EncodeOptions::default()).unwrap();
+        let cr3 = photocraft_raw::testgen::cr3_preview(&jpeg, 1);
+        let warnings = app.open_bytes("IMG_0002.CR3", &cr3).unwrap();
+        assert!(is_preview(&warnings), "{warnings:?}");
+        let raw = app.pending_raw_open.take().expect("a preview-only raw queues the dialog too");
+        assert!(raw.preview);
+        open_raw(&mut app, &ctx, raw).unwrap();
+        assert!(app.camera_raw.is_some());
+        let r = menu(&mut app, &ctx, "filter.cameraRaw", &json!({"ui": {"set": {"exposure": 1.0}}})).unwrap().unwrap();
+        let _ = r;
+        let r = menu(&mut app, &ctx, "filter.cameraRaw", &json!({"ui": {"commit": true}})).unwrap().unwrap();
+        assert_eq!(r["redeveloped"], false, "{r}");
+        assert_eq!(app.session.documents().len(), 1);
+        // Preference off: it opens straight away.
+        app.run("prefs.set", json!({"path": "rawDefaults.openInCameraRaw", "value": false})).unwrap();
+        app.open_bytes("IMG_0003.CR3", &cr3).unwrap();
+        assert!(app.pending_raw_open.is_none());
+    }
+
     #[test]
     fn raw_opens_in_camera_raw_and_open_redevelops() {
         let (mut app, dng) = raw_app();
@@ -1828,7 +1869,9 @@ mod tests {
         app.open_bytes("c.dng", &dng).unwrap();
         assert!(app.pending_raw_open.is_none());
         // A non-raw never queues the dialog; a closed document is an error, not a panic.
-        assert!(open_raw(&mut app, &ctx, RawOpen { document: photocraft_doc::DocId(u64::MAX), name: "x".into(), path: None, bytes: None, crop: None }).is_err());
+        assert!(
+            open_raw(&mut app, &ctx, RawOpen { document: photocraft_doc::DocId(u64::MAX), name: "x".into(), path: None, bytes: None, crop: None, preview: false }).is_err()
+        );
     }
 
     #[test]

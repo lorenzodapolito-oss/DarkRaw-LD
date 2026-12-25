@@ -242,6 +242,9 @@ fn develop_fitted(bytes: &[u8], opts: &DevelopOptions) -> Result<photocraft_raw:
     photocraft_raw::develop_sensor(&sensor, &opts)
 }
 
+/// Part of the warning for a raw opened from its embedded preview (its sensor data isn't decodable).
+pub const PREVIEW_NOTE: &str = "opened the camera's embedded";
+
 /// In the import note of a raw developed from its sensor data with the default settings (not of
 /// a preview fallback): what the open-time Camera Raw dialog looks for.
 pub const DEVELOPED_NOTE: &str = "developed with default settings";
@@ -262,7 +265,7 @@ pub fn import_raw_with(name: &str, bytes: &[u8], opts: &DevelopOptions) -> Resul
                 r.warnings.insert(
                     0,
                     format!(
-                        "{format}: {reason} is not supported yet; opened the camera's embedded {}x{} JPEG preview instead (8-bit, not the raw sensor data)",
+                        "{format}: {reason} is not supported yet; {PREVIEW_NOTE} {}x{} JPEG preview instead (8-bit, not the raw sensor data)",
                         p.width, p.height
                     ),
                 );
